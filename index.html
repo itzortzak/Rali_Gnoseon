@@ -112,6 +112,12 @@ button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;curso
 .switch-drive:hover{background:#397c65}
 .stage.auto-mode .controls{display:none!important}
 @media(max-width:600px){.driving-choice{padding:9px 6px;min-height:72px}.driving-choice b{font-size:12px}.driving-choice span{font-size:10px}.switch-drive{font-size:10px}}
+
+/* Knowledge checkpoint: a compact road-sign treatment, without changing driving or collision logic. */
+#quizLayer .question-label{display:inline-block;background:#17483d;color:#fff;border:2px solid #b3e6c7;border-radius:7px;padding:5px 10px;font-weight:800;letter-spacing:.025em;max-width:100%;overflow-wrap:anywhere}
+#quizLayer .progress-questions{border-radius:999px;overflow:hidden}
+#questionProgress{background:linear-gradient(90deg,#207050,#75b992)}
+#quizLayer button:focus-visible,#finishLayer button:focus-visible{outline:3px solid #a66a14;outline-offset:3px}
 </style>
 </head>
 <body>
