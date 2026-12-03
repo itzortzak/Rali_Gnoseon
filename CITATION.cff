@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the specific archived release."
+type: software
+title: "Ράλι Γνώσεων 3D"
+authors:
+  - family-names: "Tzortzakakis"
+    given-names: "Ioannis"
+abstract: "Educational driving game for Ancient Greek historiographical texts in upper-secondary education."
+repository-code: "https://github.com/itzortzak/Rali_Gnoseon"
+keywords:
+  - "Ancient Greek"
+  - "history education"
+  - "game-based learning"
