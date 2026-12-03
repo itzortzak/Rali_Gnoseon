@@ -1,6 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the specific archived release."
 type: software
+version: "4.3"
 title: "Ράλι Γνώσεων 3D"
 authors:
   - family-names: "Tzortzakakis"
