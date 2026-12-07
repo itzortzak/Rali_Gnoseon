@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10262a">
-<title>Ράλι Γνώσεων 3D v4.6 — Αρχαία Ελληνικά Α΄ Λυκείου</title>
+<title>Ράλι Γνώσεων 3D v4.7 — Αρχαία Ελληνικά Α΄ Λυκείου</title>
 <style>
 :root { --dark:#10262a; --dark2:#173438; --ink:#163038; --mint:#b3e6c7; --gold:#f6cc62; --cream:#f5f3ea; --line:#dbe4dc; --muted:#627677; --red:#b44a36; }
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#eef2ed;color:var(--ink)}
@@ -130,11 +130,16 @@ button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;curso
 .saved-session p{font-size:13px;margin:0 0 8px;line-height:1.45}
 .saved-session button{width:100%;margin:4px 0}
 .saved-session button[hidden]{display:none}
+
+.graphics-settings{display:grid;gap:6px;margin:12px 0;text-align:left}
+.graphics-settings label{font-weight:750;font-size:13px;color:var(--ink)}
+.graphics-settings select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #819e91;border-radius:9px;background:#fff;color:var(--ink);font:inherit}
+.graphics-settings p{font-size:12px;margin:0;line-height:1.5}
 </style>
 </head>
 <body>
 <div class="page">
-  <div class="masthead"><div class="brand"><div class="brandmark">R↗</div><div><strong>ΡΑΛΙ ΓΝΩΣΕΩΝ <span style="color:#36755d">3D</span></strong><small>ΑΡΧΑΙΑ ΕΛΛΗΝΙΚΑ · Α΄ ΛΥΚΕΙΟΥ</small></div></div><span class="chip">ΤΡΑΠΕΖΑ ΘΕΜΑΤΩΝ · v4.6</span></div>
+  <div class="masthead"><div class="brand"><div class="brandmark">R↗</div><div><strong>ΡΑΛΙ ΓΝΩΣΕΩΝ <span style="color:#36755d">3D</span></strong><small>ΑΡΧΑΙΑ ΕΛΛΗΝΙΚΑ · Α΄ ΛΥΚΕΙΟΥ</small></div></div><span class="chip">ΤΡΑΠΕΖΑ ΘΕΜΑΤΩΝ · v4.7</span></div>
   <main class="stage" id="stage">
     <canvas id="world" aria-label="Τρισδιάστατη πίστα ράλι" tabindex="0"></canvas>
     <div class="topbar">
@@ -192,7 +197,12 @@ button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;curso
             <button type="button" class="car-swatch" data-car="purple" style="--paint:#a274d5" aria-pressed="false" aria-label="Μωβ"><span class="paint-dot"></span>Μωβ</button>
           </div>
         </div>
-        <section class="saved-session" aria-label="Αποθηκευμένη συνεδρία">
+        <section class="graphics-settings" aria-label="Ποιότητα γραφικών">
+ <label for="graphicsQuality">Ποιότητα γραφικών</label>
+ <select id="graphicsQuality"><option value="auto">Αυτόματη (προτεινόμενη)</option><option value="low">Χαμηλή</option><option value="medium">Μεσαία</option><option value="high">Υψηλή</option></select>
+ <p id="graphicsStatus" role="status"></p>
+ </section>
+ <section class="saved-session" aria-label="Αποθηκευμένη συνεδρία">
           <p id="saveNotice" role="status">Η πρόοδος αποθηκεύεται τοπικά στον φυλλομετρητή.</p>
           <button type="button" class="primary" id="continueSaved" hidden>ΣΥΝΕΧΕΙΑ ΑΠΟΘΗΚΕΥΜΕΝΗΣ ΣΥΝΕΔΡΙΑΣ →</button>
           <button type="button" class="secondary" id="deleteSaved" hidden>Διαγραφή αποθηκευμένης συνεδρίας</button>
@@ -208,7 +218,7 @@ button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;curso
         <button type="button" class="secondary" id="studyExit" style="margin-top:12px;width:100%">ΑΠΟΘΗΚΕΥΣΗ ΚΑΙ ΕΠΙΣΤΡΟΦΗ ΣΤΟ ΜΕΝΟΥ</button>
       </div>
     </section>
-    <section class="layer hidden" id="pauseLayer" aria-label="Παύση"><div class="dialog" style="max-width:420px;text-align:center"><div class="eyebrow">ΑΓΩΝΑΣ ΣΕ ΠΑΥΣΗ</div><h2>Μικρή ανάπαυλα</h2><p>Ο χρόνος της παύσης καταγράφεται χωριστά και περιλαμβάνεται στον συνολικό χρόνο.<br><span class="overlay-clock">Χρόνος παύσης: <b id="pauseClock">00:00</b> · Συνολικός: <b id="pauseTotalClock">00:00</b></span></p><button class="primary" id="resumeBtn">ΣΥΝΕΧΕΙΑ ΑΓΩΝΑ →</button><button type="button" class="secondary" id="pauseSaveExit" style="width:100%;margin-top:10px">ΑΠΟΘΗΚΕΥΣΗ ΚΑΙ ΕΠΙΣΤΡΟΦΗ ΣΤΟ ΜΕΝΟΥ</button></div></section>
+    <section class="layer hidden" id="pauseLayer" aria-label="Παύση"><div class="dialog" style="max-width:420px;text-align:center"><div class="eyebrow">ΑΓΩΝΑΣ ΣΕ ΠΑΥΣΗ</div><h2>Μικρή ανάπαυλα</h2><p>Ο χρόνος της παύσης καταγράφεται χωριστά και περιλαμβάνεται στον συνολικό χρόνο.<br><span class="overlay-clock">Χρόνος παύσης: <b id="pauseClock">00:00</b> · Συνολικός: <b id="pauseTotalClock">00:00</b></span></p><div class="graphics-settings"><label for="pauseGraphicsQuality">Ποιότητα γραφικών</label><select id="pauseGraphicsQuality"><option value="auto">Αυτόματη</option><option value="low">Χαμηλή</option><option value="medium">Μεσαία</option><option value="high">Υψηλή</option></select></div><button class="primary" id="resumeBtn">ΣΥΝΕΧΕΙΑ ΑΓΩΝΑ →</button><button type="button" class="secondary" id="pauseSaveExit" style="width:100%;margin-top:10px">ΑΠΟΘΗΚΕΥΣΗ ΚΑΙ ΕΠΙΣΤΡΟΦΗ ΣΤΟ ΜΕΝΟΥ</button></div></section>
     <section class="layer hidden" id="finishLayer" aria-label="Αποτελέσματα"><div class="dialog finish-dialog">
 <div class="eyebrow">ΤΕΡΜΑΤΙΣΜΟΣ · ΑΡΧΑΙΑ ΕΛΛΗΝΙΚΑ Α΄ ΛΥΚΕΙΟΥ</div>
 <h2 id="finishTitle">Ολοκλήρωσες το Ράλι Γνώσεων!</h2>
@@ -751,6 +761,47 @@ compile(){this.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);gl.
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((t,v,i)=>t+v*b[i],0),norm=a=>{let l=Math.hypot(...a)||1;return a.map(x=>x/l)};
 const ID=new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
 const terrain=new Mesh();let carMesh=new Mesh();
+// Partition the existing triangles in world-space cells. Keep all geometry in one
+// GPU buffer, drawing only conservative visible ranges; no route or collision changes.
+function partitionTerrain(data,cellSize=256){
+ const bins=new Map();
+ for(let i=0;i<data.length;i+=18){
+  const x=(data[i]+data[i+6]+data[i+12])/3,z=(data[i+2]+data[i+8]+data[i+14])/3;
+  const key=Math.floor(x/cellSize)+','+Math.floor(z/cellSize);
+  if(!bins.has(key))bins.set(key,{indices:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]});
+  const b=bins.get(key);b.indices.push(i);
+  for(let j=0;j<18;j+=6)for(let k=0;k<3;k++){
+   const v=data[i+j+k];b.min[k]=Math.min(b.min[k],v);b.max[k]=Math.max(b.max[k],v);
+  }
+ }
+ const vertices=new Float32Array(data.length),ranges=[];let offset=0;
+ for(const b of bins.values()){
+  const start=offset/6;
+  for(const i of b.indices)for(let j=0;j<18;j++)vertices[offset++]=data[i+j];
+  ranges.push({start,count:offset/6-start,min:b.min,max:b.max});
+ }
+ return {vertices,ranges};
+}
+function compileTerrain(mesh){
+ const {vertices,ranges}=partitionTerrain(mesh.data);
+ mesh.count=vertices.length/6;mesh.ranges=ranges;mesh.data=[];
+ if(!fallbackCtx){mesh.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);}
+}
+function frustumPlanes(m){
+ const planes=[];
+ for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+  const p=[m[3]+sign*m[axis],m[7]+sign*m[4+axis],m[11]+sign*m[8+axis],m[15]+sign*m[12+axis]];
+  const n=Math.hypot(p[0],p[1],p[2]);if(n>0)planes.push(p.map(v=>v/n));
+ }
+ return planes;
+}
+function rangeVisible(range,planes){
+ // Positive vertex: reject only when the entire AABB is outside a clip plane.
+ // A small margin accommodates Float32 GPU rounding at distant world coordinates.
+ return planes.every(p=>p[0]*(p[0]>=0?range.max[0]:range.min[0])+p[1]*(p[1]>=0?range.max[1]:range.min[1])+p[2]*(p[2]>=0?range.max[2]:range.min[2])+p[3]>=-0.25);
+}
+function visibleTerrainRanges(vp){const planes=frustumPlanes(vp);return terrain.ranges.filter(r=>rangeVisible(r,planes));}
+
 // A true 3D landscape: elevated road, banked grassy verges and valley floor.
 // Larger sampling step keeps the long route efficient on classroom PCs.
 // Visibility fix: a single valley floor always sits BELOW the lowest road level.
@@ -1050,7 +1101,7 @@ function rebuildCarMesh(){
   for(const x of [-.85,.85])carMesh.box(x,.86,-2.49,.43,.25,.12,[.81,.18,.17]);
   carMesh.compile();
 }
-terrain.compile();rebuildCarMesh();
+compileTerrain(terrain);rebuildCarMesh();
 let customFinishArch=null;
 function rebuildFinishArch(){
  if(customFinishArch?.buf&&gl.deleteBuffer)gl.deleteBuffer(customFinishArch.buf);
@@ -1092,9 +1143,43 @@ function carModel(){
   position[0],position[1],position[2],1
  ]);
 }
-function renderMesh(mesh,model){gl.uniformMatrix4fv(modelLoc,false,model);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buf);gl.enableVertexAttribArray(posLoc);gl.vertexAttribPointer(posLoc,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(colorLoc);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,24,12);gl.drawArrays(gl.TRIANGLES,0,mesh.count)}
+function bindMesh(mesh,model){gl.uniformMatrix4fv(modelLoc,false,model);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buf);gl.enableVertexAttribArray(posLoc);gl.vertexAttribPointer(posLoc,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(colorLoc);gl.vertexAttribPointer(colorLoc,3,gl.FLOAT,false,24,12);}
+function renderMesh(mesh,model){bindMesh(mesh,model);gl.drawArrays(gl.TRIANGLES,0,mesh.count);}
+function renderTerrain(vp){bindMesh(terrain,ID);for(const r of visibleTerrainRanges(vp))gl.drawArrays(gl.TRIANGLES,r.start,r.count);}
 let width=0,height=0;
-function resize(){const w=Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,1.65)),h=Math.round(canvas.clientHeight*Math.min(devicePixelRatio||1,1.65));if(w!==width||h!==height){width=canvas.width=w;height=canvas.height=h;gl.viewport(0,0,w,h)}}
+const GRAPHICS_KEY='rali-gnoseon-graphics-v1';
+const GRAPHICS_LEVELS=['low','medium','high'];
+const GRAPHICS_NAMES={low:'Χαμηλή',medium:'Μεσαία',high:'Υψηλή'};
+const GRAPHICS_PROFILES={low:{ratio:.65,pixels:800000},medium:{ratio:1,pixels:1800000},high:{ratio:1.65,pixels:4500000}};
+let qualityPreference='auto',autoQuality=1,frameAverage=0,slowTime=0,fastTime=0;
+try{const p=localStorage.getItem(GRAPHICS_KEY);if(p==='auto'||GRAPHICS_LEVELS.includes(p))qualityPreference=p;}catch{}
+function effectiveQuality(){return qualityPreference==='auto'?GRAPHICS_LEVELS[autoQuality]:qualityPreference;}
+function refreshQualityUI(){
+ for(const id of ['graphicsQuality','pauseGraphicsQuality'])$(id).value=qualityPreference;
+ $('graphicsStatus').textContent=(qualityPreference==='auto'?'Αυτόματη · ενεργή: ':'Ενεργή ποιότητα: ')+GRAPHICS_NAMES[effectiveQuality()]+(fallbackCtx?' · εφεδρική απεικόνιση Canvas':' · WebGL');
+}
+function setGraphicsQuality(value){
+ if(value!=='auto'&&!GRAPHICS_LEVELS.includes(value))return false;
+ qualityPreference=value;autoQuality=1;frameAverage=slowTime=fastTime=0;
+ try{localStorage.setItem(GRAPHICS_KEY,value);}catch{}
+ refreshQualityUI();return true;
+}
+function observeGraphicsFrame(ms){
+ if(qualityPreference!=='auto'||!Number.isFinite(ms)||ms<4||ms>250)return;
+ frameAverage=frameAverage?frameAverage*.94+ms*.06:ms;
+ slowTime=frameAverage>30?slowTime+ms:0;
+ fastTime=frameAverage<18?fastTime+ms:0;
+ if(slowTime>=2500&&autoQuality>0){autoQuality--;frameAverage=slowTime=fastTime=0;refreshQualityUI();}
+ else if(fastTime>=12000&&autoQuality<2){autoQuality++;frameAverage=slowTime=fastTime=0;refreshQualityUI();}
+}
+function graphicsDimensions(cssW,cssH,dpr,quality){
+ const p=GRAPHICS_PROFILES[quality];const w=Math.max(1,cssW),h=Math.max(1,cssH);
+ const ratio=Math.min(Math.max(.1,dpr||1),p.ratio,Math.sqrt(p.pixels/(w*h)),4096/w,4096/h);
+ return [Math.max(1,Math.floor(w*ratio)),Math.max(1,Math.floor(h*ratio))];
+}
+function resize(){const [w,h]=graphicsDimensions(canvas.clientWidth,canvas.clientHeight,devicePixelRatio,effectiveQuality());if(w!==width||h!==height){width=canvas.width=w;height=canvas.height=h;gl.viewport(0,0,w,h)}}
+for(const id of ['graphicsQuality','pauseGraphicsQuality'])$(id).addEventListener('change',()=>setGraphicsQuality($(id).value));
+refreshQualityUI();
 function renderFallback(){
  const ctx=fallbackCtx,w=width,h=height;
  ctx.clearRect(0,0,w,h);
@@ -1164,9 +1249,9 @@ function renderFallback(){
    items.push({s:hzd.z,offset:hzd.offset,type:hzd.type});
  if(TRACK_LENGTH>game.z-15&&TRACK_LENGTH<game.z+270)items.push({s:TRACK_LENGTH,offset:0,type:'finish'});
  const projectObject=o=>pr(o.s,o.offset,Number.isFinite(o.baseHeight)?o.baseHeight-roadElevation(o.s):0);
- items.sort((a,b)=>(projectObject(b)?.[3]??-Infinity)-(projectObject(a)?.[3]??-Infinity));
- for(const o of items){
-   const projected=projectObject(o);if(!projected)continue;
+ const projectedItems=items.map(o=>({o,projected:projectObject(o)})).filter(item=>item.projected);
+ projectedItems.sort((a,b)=>b.projected[3]-a.projected[3]);
+ for(const {o,projected} of projectedItems){
    const [x,y,scale]=projected,sc=Math.max(0,scale);
    if(o.type==='tree'){
      const b=BIOMES[biomeIndexForZ(o.s)];
@@ -1228,7 +1313,7 @@ function render(){
  gl.clearColor(...zone.sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);
  gl.uniformMatrix4fv(vpLoc,false,vp);gl.uniform3f(eyeLoc,...eye);gl.uniform3f(fogLoc,...zone.sky);
- renderMesh(terrain,ID);
+ renderTerrain(vp);
  if(customFinishArch)renderMesh(customFinishArch,ID);
  renderMesh(carMesh,carModel());
 }
@@ -1348,14 +1433,27 @@ function update(dt){
  }
  updateHUD();
 }
-let last=performance.now();function frame(now){const dt=Math.min(Math.max((now-last)/1000,0),.045);last=now;accountTime(now);update(dt);if(game.mode==='quiz'||game.mode==='pause')updateClockHUD();if(game.driveMode!=='study'||game.mode==='intro')render();if(activeSession()&&now-lastAutosave>=5000)saveSession();requestAnimationFrame(frame)}
+let last=performance.now(),lastRenderKey='';
+function frame(now){
+ const raw=now-last,dt=Math.min(Math.max(raw/1000,0),.045);last=now;
+ accountTime(now);update(dt);
+ if(game.mode==='quiz'||game.mode==='pause')updateClockHUD();
+ if(game.mode==='playing'&&!document.hidden)observeGraphicsFrame(raw);
+ // Static overlays need a redraw only when the camera, canvas or settings change.
+ if((game.driveMode!=='study'||game.mode==='intro')&&!document.hidden){
+  const key=[game.mode,game.x,game.y,game.worldZ,game.z,game.heading,game.lane,game.steer,selectedCar,TRACK_LENGTH,canvas.clientWidth,canvas.clientHeight,devicePixelRatio,effectiveQuality()].join('|');
+  if(game.mode==='playing'||key!==lastRenderKey){render();lastRenderKey=key;}
+ }else lastRenderKey='';
+ if(activeSession()&&now-lastAutosave>=5000)saveSession();
+ requestAnimationFrame(frame);
+}
 refreshSavedMenu();updateHUD();requestAnimationFrame(frame);
 })();
 </script>
 <details class="app-citation"><summary>Σχετικά με την εφαρμογή · Παραπομπή</summary>
-  <p>Ιωάννης Κ. Τζωρτζακάκης · Έκδοση 4.6</p>
+  <p>Ιωάννης Κ. Τζωρτζακάκης · Έκδοση 4.7</p>
   <p>Επανάληψη στα κείμενα Θουκυδίδη και Ξενοφώντα της Α΄ Λυκείου κατά τη διάρκεια μιας διαδρομής.</p>
-  <p>Τζωρτζακάκης, Ι. Κ. (2026). <cite>Ράλι Γνώσεων 3D</cite> (έκδοση 4.6) [Λογισμικό].</p>
+  <p>Τζωρτζακάκης, Ι. Κ. (2026). <cite>Ράλι Γνώσεων 3D</cite> (έκδοση 4.7) [Λογισμικό].</p>
   <p><a href="https://github.com/itzortzak/Rali_Gnoseon/releases">Αρχείο εκδόσεων</a> · <a href="https://doi.org/10.5281/zenodo.24793942">Προηγούμενη αρχειοθετημένη έκδοση (DOI)</a> · <a href="https://github.com/itzortzak/Rali_Gnoseon/blob/main/Απαντήσεις_και_παραπομπές.txt">Απαντήσεις και παραπομπές στο σχολικό υλικό.</a></p>
 </details>
 </body></html>
