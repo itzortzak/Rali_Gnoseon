@@ -11,6 +11,7 @@ assert(script.includes('updateHUD();requestAnimationFrame(frame);'));
 script=script.replace('updateHUD();requestAnimationFrame(frame);',`
  globalThis.__test={game,questions:()=>questions,checkpoints:()=>CHECKPOINTS,
   setQuestionMode,setSessionLimit,startGame,beginQuiz,answerQuestion,advanceQuestion,endGame,
+  sessionSnapshot,validateSession,saveSession,readSession,restoreSession,clearSession,
   trackLength:()=>TRACK_LENGTH,roadAngle,roadGrade,roadZ,roadElevation,render,
   sceneryRoots,scenerySurfaceHeight,GROUND_Y,hazards,TURN_EVENTS,difficultyAt,
   keys,update,nearestRoadPose,placeCarOnRoad,recoverCar,enforceSafetyRails,trackPoint,
@@ -50,7 +51,9 @@ const emitKey=(type,code,key=code,repeat=false)=>{
  for(const listener of windowEvents[type]||[])listener(e);
  return e;
 };
-const context={document,window:fakeWindow,performance:{now:()=>0},
+const savedValues=new Map();let blockedStorage=false;
+const localStorage={getItem:k=>{if(blockedStorage)throw Error('blocked');return savedValues.get(k)||null},setItem:(k,v)=>{if(blockedStorage)throw Error('blocked');savedValues.set(k,String(v));},removeItem:k=>{if(blockedStorage)throw Error('blocked');savedValues.delete(k);}};
+const context={document,window:fakeWindow,localStorage,performance:{now:()=>0},
  requestAnimationFrame:()=>{},setTimeout:()=>0,clearTimeout:()=>{},alert:()=>{},devicePixelRatio:1};
 vm.createContext(context);
 vm.runInContext(script,context,{timeout:20000,filename:'rali-game.js'});
@@ -412,3 +415,42 @@ console.log('Browser logic smoke test: passed (all 3 modes, finish, obstacles dr
  api.game.mode='intro';api.setDrivingMode('manual');api.setSessionLimit(0);api.setQuestionMode('both');api.startGame();
  assert.equal(api.game.mode,'playing');assert.equal(api.questions().length,170);
  console.log('Normal rally after practice: PASS');
+
+ // Session persistence: no double scoring when a submitted answer is restored.
+ for(const drive of ['manual','auto','study']){
+  api.game.mode='intro';api.setQuestionMode('both');api.setSessionLimit(10);api.setDrivingMode(drive);api.startGame();
+  if(drive!=='study'){
+   api.placeCarOnRoad(120,1);api.game.time=12;api.game.elapsedTime=12;
+   assert.equal(api.saveSession(),true);
+   const moving=api.readSession();assert.equal(moving.state,'ready');
+   const ids=api.questions().map(q=>q.id);
+   api.game.mode='intro';assert.equal(api.restoreSession(moving.data),true);
+   assert.equal(api.game.mode,'pause');assert.equal(api.game.speed,0);assert.equal(api.game.z,120);assert.equal(api.game.lane,1);
+   assert.equal(api.game.time,12);assert.deepEqual(api.questions().map(q=>q.id),ids);
+   api.placeCarOnRoad(api.checkpoints()[0]);api.beginQuiz();
+  }
+  const q=api.questions()[0];api.answerQuestion(q.answer);
+  const submitted=api.readSession();assert.equal(submitted.state,'ready');assert.equal(submitted.data.selected,q.answer);
+  api.game.mode='intro';assert.equal(api.restoreSession(submitted.data),true);
+  assert.equal(api.game.mode,'quiz');assert.equal(api.game.selected,q.answer);
+  assert.equal(api.game.history.length,1);assert.equal(api.game.score,100);
+  api.answerQuestion(q.answer);assert.equal(api.game.score,100);assert.equal(api.game.history.length,1);
+  assert.equal(get('answerPanel').classList.contains('show'),true);
+  api.advanceQuestion();assert.equal(api.game.question,1);assert.equal(api.game.selected,null);
+  const next=api.readSession();assert.equal(next.state,'ready');assert.equal(next.data.question,1);
+  assert.equal(next.data.selected,null);
+  api.game.mode='intro';assert.equal(api.restoreSession(next.data),true);
+  assert.equal(api.game.question,1);assert.equal(api.game.selected,null);
+  // Reject incompatible banks, duplicate IDs and altered scoring.
+  for(const bad of [{...next.data,bank:'wrong'}, {...next.data,ids:Array(10).fill(next.data.ids[0])}, {...next.data,score:99999}]){
+    assert.equal(api.validateSession(bad),false);
+  }
+  blockedStorage=true;assert.equal(api.saveSession(),false);assert.equal(api.readSession().state,'unavailable');blockedStorage=false;
+  assert.equal(api.clearSession(),true);assert.equal(api.readSession().state,'empty');
+  console.log('Save and restore:',drive,'PASS');
+ }
+ // Completed practice clears saved progress rather than resuming a finished session.
+ api.game.mode='intro';api.setQuestionMode('xenophon');api.setSessionLimit(10);api.setDrivingMode('study');api.startGame();
+ for(let i=0;i<10;i++){api.answerQuestion(api.questions()[i].answer);api.advanceQuestion();}
+ assert.equal(api.game.mode,'finish');assert.equal(api.readSession().state,'empty');
+ console.log('Finished session cleanup: PASS');
