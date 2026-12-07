@@ -512,3 +512,16 @@ console.log('Browser logic smoke test: passed (all 3 modes, finish, obstacles dr
  }
  console.log('Graphics: resolution caps, adaptive hysteresis, mesh preservation and culling PASS');
  console.log('Terrain submitted at sample cameras: '+(minRatio*100).toFixed(2)+'–'+(maxRatio*100).toFixed(2)+'% of vertices');
+
+ // Multiple physical keys mapped to the same action must release independently.
+ api.game.mode='intro';api.setDrivingMode('manual');api.startGame();
+ emitKey('keydown','ArrowUp','ArrowUp');emitKey('keydown','KeyW','ω');
+ emitKey('keyup','ArrowUp','ArrowUp');assert.equal(api.keys.ArrowUp,true);
+ emitKey('keyup','KeyW','ω');assert.equal(api.keys.ArrowUp,false);
+ emitKey('keydown','KeyW','ω');emitKey('keydown','KeyP','π');
+ assert.equal(api.game.mode,'pause');assert.equal(api.keys.ArrowUp,false);
+ emitKey('keydown','KeyP','π');assert.equal(api.game.mode,'playing');
+ emitKey('keydown','KeyW','ω');
+ for(const listener of windowEvents.blur||[])listener();
+ assert.equal(api.game.mode,'pause');assert.equal(api.keys.ArrowUp,false);
+ console.log('Input aliases, pause and blur release: PASS');
