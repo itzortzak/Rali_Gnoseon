@@ -18,16 +18,18 @@ const server=http.createServer((req,res)=>{if(req.url==='/'||req.url==='/index.h
   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await page.goto(url);
   const bank=await page.locator('#defaultQuestions').textContent().then(JSON.parse);
-  const byQuestion=new Map(bank.map(q=>[q.question,q]));
+  const questionKey=q=>JSON.stringify([q.section,q.question,q.options]);
+  const byQuestion=new Map(bank.map(q=>[questionKey(q),q]));
+  const currentQuestion=async()=>{const section=await page.locator('#questionSection').textContent(),question=await page.locator('#questionTitle').textContent(),options=await page.locator('#choices button span:last-child').allTextContents();return byQuestion.get(questionKey({section,question,options}));};
   await page.locator('[data-limit="10"]').click();
   await page.locator('[data-drive="study"]').click();
   await page.locator('#startBtn').click();
   const wrongQuestions=[];
   for(let i=0;i<10;i++){
-   const title=await page.locator('#questionTitle').textContent(),q=byQuestion.get(title);
+   const q=await currentQuestion();
    assert(q,'Question must exist in the bank');
    const wrong=i===2||i===7;
-   if(wrong)wrongQuestions.push(title);
+   if(wrong)wrongQuestions.push(q.id);
    await page.locator('#choices button').nth(wrong?(q.answer+1)%q.options.length:q.answer).click();
    await page.locator('#nextQuestion').click();
   }
@@ -41,13 +43,13 @@ const server=http.createServer((req,res)=>{if(req.url==='/'||req.url==='/index.h
   await page.locator('#printResult').click();assert.equal(await page.evaluate(()=>window.__printed),true);
   await page.locator('#retryWrong').click();
   assert.match(await page.locator('#quizModeLabel').textContent(),/ΕΠΑΝΑΛΗΨΗ/);
-  const first=await page.locator('#questionTitle').textContent();assert(wrongQuestions.includes(first));
-  await page.locator('#choices button').nth(byQuestion.get(first).answer).click();
+  const first=await currentQuestion();assert(first&&wrongQuestions.includes(first.id));
+  await page.locator('#choices button').nth(first.answer).click();
   await page.reload();await page.locator('#continueSaved').click();
-  assert.equal(await page.locator('#questionTitle').textContent(),first);
+  assert.equal((await currentQuestion()).id,first.id);
   assert(await page.locator('#answerPanel').isVisible());await page.locator('#nextQuestion').click();
-  const second=await page.locator('#questionTitle').textContent();assert(wrongQuestions.includes(second)&&second!==first);
-  await page.locator('#choices button').nth(byQuestion.get(second).answer).click();await page.locator('#nextQuestion').click();
+  const second=await currentQuestion();assert(second&&wrongQuestions.includes(second.id)&&second.id!==first.id);
+  await page.locator('#choices button').nth(second.answer).click();await page.locator('#nextQuestion').click();
   assert.match(await page.locator('#learningAccuracy').textContent(),/100%/);assert(await page.locator('#retryWrong').isDisabled());
   await page.locator('#changeModeBtn').click();await page.locator('#historyPanel summary').click();
   assert.equal(await page.locator('#learningHistory .history-entry').count(),2);
