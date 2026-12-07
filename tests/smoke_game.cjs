@@ -12,6 +12,7 @@ script=script.replace('updateHUD();requestAnimationFrame(frame);',`
  globalThis.__test={game,questions:()=>questions,checkpoints:()=>CHECKPOINTS,
   setQuestionMode,setSessionLimit,startGame,beginQuiz,answerQuestion,advanceQuestion,endGame,
   sessionSnapshot,validateSession,saveSession,readSession,restoreSession,clearSession,
+  repeatWrong,readLearningHistory,writeLearningHistory,learningSummary,validLearningRecord,csvText,csvCell,
   graphicsDimensions,setGraphicsQuality,effectiveQuality,observeGraphicsFrame,partitionTerrain,frustumPlanes,rangeVisible,visibleTerrainRanges,perspective,lookAt,multiply,terrain,
   trackLength:()=>TRACK_LENGTH,roadAngle,roadGrade,roadZ,roadElevation,render,
   sceneryRoots,scenerySurfaceHeight,GROUND_Y,hazards,TURN_EVENTS,difficultyAt,
@@ -525,3 +526,52 @@ console.log('Browser logic smoke test: passed (all 3 modes, finish, obstacles dr
  for(const listener of windowEvents.blur||[])listener();
  assert.equal(api.game.mode,'pause');assert.equal(api.keys.ArrowUp,false);
  console.log('Input aliases, pause and blur release: PASS');
+
+ // Learning results ignore driving penalties and classify all answers exactly once.
+ api.writeLearningHistory([]);
+ api.game.mode='intro';api.setQuestionMode('both');api.setSessionLimit(10);api.setDrivingMode('study');api.startGame();
+ const wrongIds=[];
+ for(let i=0;i<10;i++){
+  const q=api.questions()[i],wrong=[1,4,8].includes(i);
+  if(wrong)wrongIds.push(q.id);
+  api.answerQuestion(wrong?(q.answer+1)%q.options.length:q.answer);api.advanceQuestion();
+ }
+ assert.equal(api.game.mode,'finish');
+ let records=api.readLearningHistory();assert.equal(records.length,1);
+ const first=records[0],summary=api.learningSummary(first);
+ assert.equal(summary.total,10);assert.equal(summary.correct,7);assert.equal(summary.percent,70);
+ for(const rows of [summary.author,summary.topic,summary.type]){
+  assert.equal(rows.reduce((n,r)=>n+r.total,0),10);assert.equal(rows.reduce((n,r)=>n+r.correct,0),7);
+ }
+ assert.equal(summary.author.length,2);
+ api.endGame();assert.equal(api.readLearningHistory().length,1);
+ assert.equal(api.csvText([first]).split('\r\n').length,12);
+ assert.equal(api.csvText([first]).charCodeAt(0),0xfeff);
+ assert.equal(api.csvCell('=1+1'),'"\'=1+1"');
+ assert.equal(api.repeatWrong(),true);assert.equal(api.game.mode,'quiz');
+ assert.deepEqual(Array.from(api.questions().map(q=>q.id)).sort(),wrongIds.sort());
+ assert.equal(api.questions().length,3);assert.equal(api.game.driveMode,'study');
+ api.answerQuestion(api.questions()[0].answer);
+ const saved=api.readSession();assert.equal(saved.state,'ready');assert.equal(saved.data.retry,true);
+ assert.equal(saved.data.selected,api.questions()[0].answer);
+ api.game.mode='intro';assert.equal(api.restoreSession(saved.data),true);
+ assert.equal(api.game.history.length,1);
+ api.advanceQuestion();
+ for(let i=1;i<3;i++){const q=api.questions()[i];api.answerQuestion(i===2?(q.answer+1)%q.options.length:q.answer);api.advanceQuestion();}
+ assert.equal(api.game.mode,'finish');assert.equal(api.readLearningHistory().length,2);
+ assert.equal(api.repeatWrong(),true);assert.equal(api.questions().length,1);
+ api.answerQuestion(api.questions()[0].answer);api.advanceQuestion();
+ assert.equal(api.game.mode,'finish');assert.equal(api.repeatWrong(),false);
+ records=api.readLearningHistory();assert.equal(records.length,3);assert.equal(records[0].retry,true);
+ assert.equal(api.learningSummary(records[0]).percent,100);
+ // Normal restart restores the original configured length and normal sampling.
+ api.startGame();assert.equal(api.questions().length,10);assert.equal(api.sessionSnapshot().retry,false);
+ const legacy=JSON.parse(JSON.stringify(api.sessionSnapshot()));delete legacy.retry;delete legacy.sessionId;
+ assert.equal(api.validateSession(legacy),true);
+ const invalid={...first,answers:[{id:'missing',selected:0}]};assert.equal(api.validLearningRecord(invalid),false);
+ const duplicates={...first,answers:[first.answers[0],first.answers[0]]};assert.equal(api.validLearningRecord(duplicates),false);
+ assert.equal(api.writeLearningHistory(Array.from({length:105},(_,i)=>({...first,id:'history-'+i}))),true);
+ assert.equal(api.readLearningHistory().length,100);
+ blockedStorage=true;assert.equal(api.writeLearningHistory([first]),false);assert.equal(api.readLearningHistory().length,1);
+ blockedStorage=false;assert.equal(api.writeLearningHistory([]),true);assert.equal(api.readLearningHistory().length,0);
+ console.log('Learning analytics, CSV safety, 3/1-item retry, legacy saves and history retention: PASS');
