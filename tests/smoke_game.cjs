@@ -10,7 +10,7 @@ let script=html.split('<script>').at(-1).split('</script>')[0];
 assert(script.includes('updateHUD();requestAnimationFrame(frame);'));
 script=script.replace('updateHUD();requestAnimationFrame(frame);',`
  globalThis.__test={game,questions:()=>questions,checkpoints:()=>CHECKPOINTS,
-  setQuestionMode,startGame,beginQuiz,answerQuestion,advanceQuestion,endGame,
+  setQuestionMode,setSessionLimit,startGame,beginQuiz,answerQuestion,advanceQuestion,endGame,
   trackLength:()=>TRACK_LENGTH,roadAngle,roadGrade,roadZ,roadElevation,render,
   sceneryRoots,scenerySurfaceHeight,GROUND_Y,hazards,TURN_EVENTS,difficultyAt,
   keys,update,nearestRoadPose,placeCarOnRoad,recoverCar,enforceSafetyRails,trackPoint,
@@ -349,3 +349,38 @@ const current=api.questions().map(q=>q.id);
 assert.notDeepEqual(current,previousOrders.both);
 assert.equal(current.length,bank.length);
 console.log('Browser logic smoke test: passed (all 3 modes, finish, obstacles drawing fallback).');
+
+ // Classroom sessions: every allowed length, each author mode, no lost questions.
+ for(const mode of ['both','thucydides','xenophon']){
+  for(const limit of [10,20,40]){
+   api.game.mode='intro';api.setQuestionMode(mode);api.setSessionLimit(limit);
+   api.setDrivingMode('auto');api.startGame();
+   assert.equal(api.questions().length,limit);
+   assert.equal(api.checkpoints().length,limit/5*2);
+   assert.equal(new Set(api.questions().map(q=>q.id)).size,limit);
+   assert.equal(api.trackLength(),240+(limit/5*2-1)*360+140);
+   if(mode==='both'){
+    assert.equal(api.questions().filter(q=>q.author==='Θουκυδίδης').length,limit/2);
+    assert.equal(api.questions().filter(q=>q.author==='Ξενοφώντας').length,limit/2);
+   }else assert(api.questions().every(q=>q.author===(mode==='thucydides'?'Θουκυδίδης':'Ξενοφώντας')));
+   let ticks=0,visited=0;
+   while(api.game.mode!=='finish'&&ticks<20000){
+    if(api.game.mode==='playing'){api.update(.045);ticks++;}
+    else if(api.game.mode==='quiz'){
+     assert.equal(api.game.station,visited++);
+     for(let i=0,n=api.game.station%2===0?2:3;i<n;i++){
+      const q=api.questions()[api.game.question];assert(q);
+      api.answerQuestion(q.answer);api.advanceQuestion();
+     }
+    }else throw Error('Unexpected short-session mode '+api.game.mode);
+   }
+   assert.equal(api.game.mode,'finish');
+   assert.equal(visited,limit/5*2);
+   assert.equal(api.game.history.length,limit);
+   assert.equal(api.game.correct,limit);
+   console.log('Short session:',mode,limit,'questions',visited,'stops PASS');
+  }
+ }
+ api.game.mode='intro';api.setSessionLimit(0);api.setQuestionMode('both');api.startGame();
+ assert.equal(api.questions().length,170);assert.equal(api.trackLength(),24680);
+ console.log('Full route restored: PASS');
