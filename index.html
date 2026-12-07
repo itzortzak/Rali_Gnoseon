@@ -322,7 +322,7 @@ body.rali-presentation{overflow:hidden}
 <div class="stat"><strong id="finalPauseTime">00:00</strong><span>Χρόνος παύσεων</span></div></div>
 <p class="result-detail" id="timeDetail">Ο συνολικός χρόνος περιλαμβάνει την οδήγηση, τον χρόνο στις στάσεις ερωτήσεων και τις παύσεις. Οι χρόνοι σταματούν στον τερματισμό.</p>
 <section class="learning-panel" aria-label="Μαθησιακή αξιολόγηση">
- <h3>Μαθησιακή αξιολόγηση</h3><p class="learning-score" id="learningAccuracy"></p>
+ <h3>Μαθησιακή αξιολόγηση</h3><p class="learning-score" id="learningAccuracy"></p><p id="learningContext"></p>
  <p class="small-note">Η μαθησιακή επίδοση υπολογίζεται μόνο από τις απαντήσεις, χωρίς ποινές οδήγησης. Τα ποσοστά αφορούν τις ερωτήσεις της συγκεκριμένης συνεδρίας.</p>
  <div id="learningBreakdown"></div>
  <div class="learning-actions"><button type="button" class="secondary" id="retryWrong">Επανάληψη λανθασμένων απαντήσεων</button><button type="button" class="secondary" id="resultCsv">Εξαγωγή αναφοράς CSV</button><button type="button" class="secondary" id="printResult">Εκτύπωση αναφοράς</button></div>
@@ -404,13 +404,14 @@ const HISTORY_KEY='rali-gnoseon-learning-v1';
 const HISTORY_MAX=100;
 const TYPE_NAMES={true_false:'Σωστό / Λάθος',single_select:'Πολλαπλής επιλογής',matching:'Αντιστοίχιση'};
 const LEARNING_BANK=new Map(originalQuestions.map(q=>[q.id,q]));
-let historyMemory=[],historyAvailable=true,lastLearningResult=null;
+let historyMemory=[],historyAvailable=true,historyDirty=false,lastLearningResult=null;
 function validLearningRecord(r){
  if(!r||typeof r.id!=='string'||!r.id||r.id.length>100||!Number.isFinite(r.at)||r.at<0||r.at>8640000000000000||!['both','thucydides','xenophon'].includes(r.author)||!['manual','auto','study'].includes(r.drive)||typeof r.retry!=='boolean'||(r.retry&&r.drive!=='study'))return false;
  if(!Array.isArray(r.answers)||r.answers.length<1||r.answers.length>170||new Set(r.answers.map(a=>a?.id)).size!==r.answers.length)return false;
  return r.answers.every(a=>{const q=LEARNING_BANK.get(a?.id);return q&&(r.author==='both'||q.author===(r.author==='thucydides'?'Θουκυδίδης':'Ξενοφώντας'))&&Number.isInteger(a.selected)&&a.selected>=0&&a.selected<q.options.length;});
 }
 function readLearningHistory(){
+ if(historyDirty)return historyMemory;
  try{const raw=localStorage.getItem(HISTORY_KEY);if(raw===null)return historyMemory=[];const data=JSON.parse(raw);
  if(!data||data.schema!==1||data.bank!==BANK_SIGNATURE||!Array.isArray(data.records)){historyAvailable=false;return historyMemory;}
  const seen=new Set();historyMemory=data.records.filter(r=>validLearningRecord(r)&&!seen.has(r.id)&&seen.add(r.id)).slice(0,HISTORY_MAX);historyAvailable=true;return historyMemory;
@@ -418,7 +419,7 @@ function readLearningHistory(){
 }
 function writeLearningHistory(records){
  historyMemory=records.slice(0,HISTORY_MAX);
- try{localStorage.setItem(HISTORY_KEY,JSON.stringify({schema:1,bank:BANK_SIGNATURE,records:historyMemory}));historyAvailable=true;return true;}catch{historyAvailable=false;return false;}
+ try{localStorage.setItem(HISTORY_KEY,JSON.stringify({schema:1,bank:BANK_SIGNATURE,records:historyMemory}));historyAvailable=true;historyDirty=false;return true;}catch{historyAvailable=false;historyDirty=true;return false;}
 }
 function learningRows(record){
  return record.answers.map(a=>{const q=LEARNING_BANK.get(a.id);return {q,selected:a.selected,right:a.selected===q.answer};});
@@ -448,6 +449,7 @@ function renderLearningResult(){
  if(!lastLearningResult)return;
  const s=learningSummary(lastLearningResult);
  $('learningAccuracy').textContent=s.percent+'% · '+s.correct+' / '+s.total+' σωστές';
+ $('learningContext').textContent=new Date(lastLearningResult.at).toLocaleString('el-GR')+' · '+(lastLearningResult.retry?'Επανάληψη λαθών':lastLearningResult.drive==='study'?'Εξάσκηση':'Ράλι');
  const panel=$('learningBreakdown');panel.replaceChildren();
  learningTable(panel,'Ανά ιστοριογράφο',s.author);learningTable(panel,'Ανά θεματική ενότητα',s.topic);learningTable(panel,'Ανά τύπο ερώτησης',s.type);
  $('retryWrong').disabled=s.correct===s.total;
@@ -457,7 +459,7 @@ function renderLearningResult(){
 function refreshLearningHistory(){
  const records=readLearningHistory(),panel=$('learningHistory');panel.replaceChildren();
  $('historyCsv').disabled=!records.length;$('historyClear').disabled=!records.length&&historyAvailable;
- $('historyStatus').textContent=historyAvailable?'':'Το αποθηκευμένο ιστορικό δεν είναι διαθέσιμο ή είναι ασύμβατο.';
+ $('historyStatus').textContent=historyAvailable?'':'Το ιστορικό δεν αποθηκεύτηκε μόνιμα ή είναι ασύμβατο. Εξήγαγε τυχόν διαθέσιμα αποτελέσματα πριν κλείσεις.';
  if(!records.length){mk(panel,'p','Δεν υπάρχουν ολοκληρωμένες συνεδρίες.');return;}
  mk(panel,'p','Τελευταίες '+Math.min(10,records.length)+' από '+records.length+' συνεδρίες (διαφορετικά σύνολα ερωτήσεων δεν είναι άμεσα συγκρίσιμα).');
  for(const r of records.slice(0,10)){const s=learningSummary(r),entry=mk(panel,'div','','history-entry');
@@ -843,7 +845,7 @@ function updateRoadAlert(){
  else {alert.hidden=true;}
 }
 function beginQuiz(){game.speed=0;game.laneSpeed=0;game.steer=0;game.selected=null;game.localQuestion=0;clearInputs();updateHUD();switchMode('quiz');renderQuestion()}
-function renderQuestion(){const q=questions[game.question];if(!q){if(game.question===questions.length&&game.station===CHECKPOINTS.length)resumeRace();else throw Error('Λείπει ερώτηση από τη διαδρομή');return}game.selected=null;const study=game.driveMode==='study';$('quizModeLabel').textContent=study?'ΕΞΑΣΚΗΣΗ':'ΣΤΑΣΗ ΓΝΩΣΕΩΝ';$('quizStation').hidden=study;$('studyExit').hidden=false;$('quizStation').textContent=`${game.station+1} / ${CHECKPOINTS.length}`;$('quizNumber').textContent=`Ερώτηση ${game.question+1} / ${questions.length}`;$('questionSection').textContent=q.section;$('questionProgress').style.width=`${game.question/questions.length*100}%`;$('questionTitle').textContent=q.question;$('answerPanel').classList.remove('show','bad');$('choices').replaceChildren();$('choices').classList.toggle('matching',q.type==='matching');q.options.forEach((option,i)=>{const b=document.createElement('button');b.type='button';b.className='choice';b.innerHTML=`<span class="num">${i+1}</span>`;const label=document.createElement('span');label.textContent=option;b.appendChild(label);b.addEventListener('click',()=>answerQuestion(i));$('choices').appendChild(b)});focusElement('questionTitle');$('questionTitle').scrollIntoView({block:'nearest'});saveSession()}
+function renderQuestion(){const q=questions[game.question];if(!q){if(game.question===questions.length&&game.station===CHECKPOINTS.length)resumeRace();else throw Error('Λείπει ερώτηση από τη διαδρομή');return}game.selected=null;const study=game.driveMode==='study';$('quizModeLabel').textContent=study?(retryActive?'ΕΠΑΝΑΛΗΨΗ ΛΑΘΩΝ':'ΕΞΑΣΚΗΣΗ'):'ΣΤΑΣΗ ΓΝΩΣΕΩΝ';$('quizStation').hidden=study;$('studyExit').hidden=false;$('quizStation').textContent=`${game.station+1} / ${CHECKPOINTS.length}`;$('quizNumber').textContent=`Ερώτηση ${game.question+1} / ${questions.length}`;$('questionSection').textContent=q.section;$('questionProgress').style.width=`${game.question/questions.length*100}%`;$('questionTitle').textContent=q.question;$('answerPanel').classList.remove('show','bad');$('choices').replaceChildren();$('choices').classList.toggle('matching',q.type==='matching');q.options.forEach((option,i)=>{const b=document.createElement('button');b.type='button';b.className='choice';b.innerHTML=`<span class="num">${i+1}</span>`;const label=document.createElement('span');label.textContent=option;b.appendChild(label);b.addEventListener('click',()=>answerQuestion(i));$('choices').appendChild(b)});focusElement('questionTitle');$('questionTitle').scrollIntoView({block:'nearest'});saveSession()}
 function answerQuestion(i){if(game.mode!=='quiz'||game.selected!==null)return;const q=questions[game.question];if(!q||!Number.isInteger(i)||i<0||i>=q.options.length)return;game.selected=i;const right=i===q.answer;if(right){game.score+=100;game.correct++}game.history.push({questionIndex:game.question,selectedIndex:i,right});showAnswerFeedback(i,right);saveSession()}
 function showAnswerFeedback(i,right){const q=questions[game.question];[...$('choices').children].forEach((b,n)=>{b.disabled=true;if(n===q.answer)b.classList.add('correct');if(n===i&&!right)b.classList.add('incorrect')});$('answerHeading').textContent=right?'✓ Σωστή απάντηση · +100 βαθμοί':'Η σωστή απάντηση είναι: '+q.options[q.answer];$('answerExplain').textContent=q.explanation;$('bookRef').textContent=q.bookRef||'Σχολικό βιβλίο · Εισαγωγή';$('answerSource').href=q.sourceUrl;$('answerPanel').classList.toggle('bad',!right);$('answerPanel').classList.add('show');focusElement('answerHeading');$('answerHeading').scrollIntoView({block:'nearest',behavior:'auto'});$('nextQuestion').textContent=game.driveMode==='study'?(game.question===questions.length-1?'ΑΠΟΤΕΛΕΣΜΑΤΑ →':'ΕΠΟΜΕΝΗ ΕΡΩΤΗΣΗ →'):game.localQuestion===QUESTIONS_PER_STOP[game.station]-1?'ΣΥΝΕΧΕΙΑ ΤΟΥ ΡΑΛΙ →':'ΕΠΟΜΕΝΗ ΕΡΩΤΗΣΗ →';updateHUD()}
 function advanceQuestion(){if(game.mode!=='quiz'||game.selected===null)return;game.question++;game.localQuestion++;if(game.driveMode==='study'){if(game.localQuestion>=QUESTIONS_PER_STOP[game.station]){game.station++;game.localQuestion=0;}if(game.question===questions.length){endGame();return;}renderQuestion();return;}if(game.localQuestion>=QUESTIONS_PER_STOP[game.station]){game.station++;resumeRace();if(game.station%10===0&&game.station<CHECKPOINTS.length)notify(`ΝΕΟ ΤΟΠΙΟ: ${BIOMES[biomeIndexForStage(game.station)].name}!`)}else renderQuestion()}
@@ -860,7 +862,7 @@ function endGame(){
  $('finalDrivingTime').textContent=formatTime(game.time);
  $('finalQuestionTime').textContent=formatTime(game.questionTime);
  $('finalPauseTime').textContent=formatTime(game.pauseTime);
- const study=game.driveMode==='study';$('finishTitle').textContent=study?'Ολοκλήρωσες την εξάσκηση!':'Ολοκλήρωσες το Ράλι Γνώσεων!';focusElement('finishTitle');$('restartBtn').textContent=study?'ΝΕΑ ΕΞΑΣΚΗΣΗ →':'ΝΕΟΣ ΑΓΩΝΑΣ →';$('timeDetail').textContent=study?'Χρόνος εξάσκησης: χρόνος απάντησης και ανάγνωσης ανατροφοδότησης.':'Ο συνολικός χρόνος περιλαμβάνει την οδήγηση, τον χρόνο στις στάσεις ερωτήσεων και τις παύσεις. Οι χρόνοι σταματούν στον τερματισμό.';
+ const study=game.driveMode==='study';$('finishTitle').textContent=study?(retryActive?'Ολοκλήρωσες την επανάληψη λαθών!':'Ολοκλήρωσες την εξάσκηση!'):'Ολοκλήρωσες το Ράλι Γνώσεων!';focusElement('finishTitle');$('restartBtn').textContent=study?'ΝΕΑ ΕΞΑΣΚΗΣΗ →':'ΝΕΟΣ ΑΓΩΝΑΣ →';$('timeDetail').textContent=study?'Χρόνος εξάσκησης: χρόνος απάντησης και ανάγνωσης ανατροφοδότησης.':'Ο συνολικός χρόνος περιλαμβάνει την οδήγηση, τον χρόνο στις στάσεις ερωτήσεων και τις παύσεις. Οι χρόνοι σταματούν στον τερματισμό.';
  $('finishMessage').textContent=game.correct===questions.length?`Όλες οι ${questions.length} ερωτήσεις απαντήθηκαν σωστά!`:study?'Απάντησες σε όλες τις ερωτήσεις της εξάσκησης.':'Απάντησες σε όλες τις ερωτήσεις και ολοκλήρωσες τη διαδρομή.';
  $('reviewPanel').hidden=true;$('reviewToggle').setAttribute('aria-expanded','false');
  $('reviewToggle').textContent=`ΠΡΟΒΟΛΗ ΑΠΑΝΤΗΣΕΩΝ (${questions.length}) ↓`;
@@ -911,7 +913,7 @@ function pause(){if(game.mode==='playing')switchMode('pause');else if(game.mode=
 $('retryWrong').addEventListener('click',repeatWrong);
 $('resultCsv').addEventListener('click',()=>{if(lastLearningResult)downloadLearningCsv([lastLearningResult],'rali-results.csv');});
 $('historyCsv').addEventListener('click',()=>{const records=readLearningHistory();if(records.length)downloadLearningCsv(records,'rali-history.csv');});
-$('historyClear').addEventListener('click',()=>{if(window.confirm('Να διαγραφεί το ιστορικό ολοκληρωμένων συνεδριών;')){writeLearningHistory([]);refreshLearningHistory();}});
+$('historyClear').addEventListener('click',()=>{if(window.confirm('Να διαγραφεί το ιστορικό ολοκληρωμένων συνεδριών;')){const ok=writeLearningHistory([]);refreshLearningHistory();if(!ok)$('historyStatus').textContent='Δεν ήταν δυνατή η μόνιμη διαγραφή από τον φυλλομετρητή.';}});
 $('printResult').addEventListener('click',()=>window.print());
 $('startBtn').addEventListener('click',()=>{if(readSession().state==='ready'&&!window.confirm('Η νέα συνεδρία θα αντικαταστήσει την αποθηκευμένη. Συνέχεια;'))return;startGame();});$('restartBtn').addEventListener('click',startGame);$('resumeBtn').addEventListener('click',()=>switchMode('playing'));$('nextQuestion').addEventListener('click',advanceQuestion);$('reviewToggle').addEventListener('click',toggleReview);$('reviewAll').addEventListener('click',()=>setReviewFilter('all'));$('reviewWrong').addEventListener('click',()=>setReviewFilter('wrong'));
 // Physical key codes work on both Greek and English keyboard layouts.
