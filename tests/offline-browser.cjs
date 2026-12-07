@@ -5,8 +5,10 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const name=process.argv[2]||'chromium',browser=await ({chromium,firefox,webkit}[name]).launch();
  try{
-  const context=await browser.newContext({offline:true,viewport:{width:1280,height:900}});
+  const context=await browser.newContext({viewport:{width:1280,height:900}});
   await context.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return /webgl/i.test(type)?null:original.call(this,type,...args);};});
+  // WebKit's offline emulation can block file:// navigation itself. Block all HTTP(S) transport while leaving local files accessible.
+  await context.route(/^https?:\/\//,route=>route.abort('internetdisconnected'));
   const page=await context.newPage(),errors=[],network=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('request',req=>{if(/^https?:/.test(req.url()))network.push(req.url());});
   await page.goto(pathToFileURL(path.resolve(__dirname,'..','index.html')).href);
