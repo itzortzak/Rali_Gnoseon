@@ -115,5 +115,5 @@ if(!(minRoad>-25))throw Error('Road dips below global terrain');
 console.log('Road visibility: separate branches',closest.toFixed(1),'m apart; minimum altitude',minRoad.toFixed(1));
 """
 subprocess.run(['node','-e',visibility_js],check=True)
-print('Validated v4.2: manual/auto choice, full quiz stops in both modes, safe automatic vehicle path, mode handover and Greek/English controls.')
+print('Validated '+(p/'VERSION').read_text().strip()+': manual/auto choice, full quiz stops in both modes, safe automatic vehicle path, mode handover and Greek/English controls.')
 
