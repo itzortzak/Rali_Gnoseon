@@ -11,7 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate JavaScript, question bank, author modes and terrain
-        run: python3 tests/validate.py
+        run: |
+          python3 tests/validate.py
+          python3 tests/validate_sources.py
       - name: Validate release metadata
         run: |
           python3 - <<'PY'
@@ -45,3 +47,4 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: node tests/accessibility-browser.cjs ${{ matrix.engine }}
       - run: node tests/learning-browser.cjs ${{ matrix.engine }}
+      - run: node tests/offline-browser.cjs ${{ matrix.engine }}
