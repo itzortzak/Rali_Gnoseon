@@ -384,3 +384,31 @@ console.log('Browser logic smoke test: passed (all 3 modes, finish, obstacles dr
  api.game.mode='intro';api.setSessionLimit(0);api.setQuestionMode('both');api.startGame();
  assert.equal(api.questions().length,170);assert.equal(api.trackLength(),24680);
  console.log('Full route restored: PASS');
+
+ // Question-only mode: no driving, no skipped items, same assessment and all length choices.
+ for(const mode of ['both','thucydides','xenophon']){
+  for(const limit of [0,10,20,40]){
+   api.game.mode='intro';api.setQuestionMode(mode);api.setSessionLimit(limit);
+   api.setDrivingMode('study');api.startGame();
+   const count=limit||({both:170,thucydides:95,xenophon:75}[mode]);
+   assert.equal(api.game.mode,'quiz');assert.equal(api.questions().length,count);
+   for(let i=0;i<count;i++){
+    assert.equal(api.game.mode,'quiz');assert.equal(api.game.question,i);
+    assert.equal(api.game.z,0);
+    const q=api.questions()[i];
+    api.answerQuestion(-1);api.answerQuestion(q.options.length);
+    assert.equal(api.game.history.length,i);
+    const answer=i%7===0?(q.answer+1)%q.options.length:q.answer;
+    api.answerQuestion(answer);api.answerQuestion(answer);
+    assert.equal(api.game.history.length,i+1);
+    api.advanceQuestion();
+   }
+   assert.equal(api.game.mode,'finish');assert.equal(api.game.history.length,count);
+   assert.equal(api.game.correct,count-Math.ceil(count/7));assert.equal(api.game.time,0);
+   assert.equal(api.game.score,api.game.correct*100);
+   console.log('Practice:',mode,limit||'full',count,'PASS');
+  }
+ }
+ api.game.mode='intro';api.setDrivingMode('manual');api.setSessionLimit(0);api.setQuestionMode('both');api.startGame();
+ assert.equal(api.game.mode,'playing');assert.equal(api.questions().length,170);
+ console.log('Normal rally after practice: PASS');
