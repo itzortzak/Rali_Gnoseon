@@ -12,6 +12,7 @@ script=script.replace('updateHUD();requestAnimationFrame(frame);',`
  globalThis.__test={game,questions:()=>questions,checkpoints:()=>CHECKPOINTS,
   setQuestionMode,setSessionLimit,startGame,beginQuiz,answerQuestion,advanceQuestion,endGame,
   sessionSnapshot,validateSession,saveSession,readSession,restoreSession,clearSession,
+  graphicsDimensions,setGraphicsQuality,effectiveQuality,observeGraphicsFrame,partitionTerrain,frustumPlanes,rangeVisible,visibleTerrainRanges,perspective,lookAt,multiply,terrain,
   trackLength:()=>TRACK_LENGTH,roadAngle,roadGrade,roadZ,roadElevation,render,
   sceneryRoots,scenerySurfaceHeight,GROUND_Y,hazards,TURN_EVENTS,difficultyAt,
   keys,update,nearestRoadPose,placeCarOnRoad,recoverCar,enforceSafetyRails,trackPoint,
@@ -454,3 +455,60 @@ console.log('Browser logic smoke test: passed (all 3 modes, finish, obstacles dr
  for(let i=0;i<10;i++){api.answerQuestion(api.questions()[i].answer);api.advanceQuestion();}
  assert.equal(api.game.mode,'finish');assert.equal(api.readSession().state,'empty');
  console.log('Finished session cleanup: PASS');
+
+ // Graphics: pixel budgets and adaptive hysteresis, independently of physics.
+ const size=level=>Array.from(api.graphicsDimensions(1280,720,2,level));
+ assert.deepEqual(size('low'),[832,468]);
+ assert.deepEqual(size('medium'),[1280,720]);
+ assert.deepEqual(size('high'),[2112,1188]);
+ for(const level of ['low','medium','high']){
+  const [w,h]=api.graphicsDimensions(7680,4320,3,level);
+  assert(w>0&&h>0&&w<=4096&&h<=4096);
+  assert(w*h<=({low:800000,medium:1800000,high:4500000}[level]));
+ }
+ assert.deepEqual(Array.from(api.graphicsDimensions(0,0,1,'low')),[1,1]);
+ assert.equal(api.setGraphicsQuality('auto'),true);
+ assert.equal(api.effectiveQuality(),'medium');
+ for(let i=0;i<80;i++)api.observeGraphicsFrame(40);
+ assert.equal(api.effectiveQuality(),'low');
+ for(let i=0;i<800;i++)api.observeGraphicsFrame(16);
+ assert.equal(api.effectiveQuality(),'medium');
+ for(let i=0;i<800;i++)api.observeGraphicsFrame(16);
+ assert.equal(api.effectiveQuality(),'high');
+ api.setGraphicsQuality('medium');
+ for(let i=0;i<800;i++)api.observeGraphicsFrame(40);
+ assert.equal(api.effectiveQuality(),'medium');
+ assert.equal(api.setGraphicsQuality('not-a-level'),false);
+ assert.equal(get('graphicsQuality').value,'medium');
+ assert.equal(get('pauseGraphicsQuality').value,'medium');
+ blockedStorage=true;assert.equal(api.setGraphicsQuality('low'),true);blockedStorage=false;
+ assert.equal(api.effectiveQuality(),'low');
+ // Verify all original terrain vertices are partitioned once into contiguous ranges.
+ assert(api.terrain.ranges.length>10);
+ assert.equal(api.terrain.ranges.reduce((n,r)=>n+r.count,0),api.terrain.count);
+ let cursor=0;
+ for(const r of api.terrain.ranges){assert.equal(r.start,cursor);assert.equal(r.count%3,0);cursor+=r.count;
+  for(let i=0;i<3;i++)assert(Number.isFinite(r.min[i])&&r.min[i]<=r.max[i]);
+ }
+ const triangle=(x,z)=>[x,0,z,1,0,0,x+1,0,z,1,0,0,x,1,z,1,0,0];
+ const data=[...triangle(0,0),...triangle(300,0),...triangle(0,1)];
+ const part=api.partitionTerrain(data);
+ assert.equal(part.vertices.length,data.length);assert.equal(part.ranges.length,2);
+ const triKeys=d=>{const keys=[];for(let i=0;i<d.length;i+=18)keys.push(Array.from(d.slice(i,i+18)).join(','));return keys.sort();};
+ assert.deepEqual(triKeys(part.vertices),triKeys(data));
+ const planes=api.frustumPlanes([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+ assert(api.rangeVisible({min:[-.5,-.5,-.5],max:[.5,.5,.5]},planes));
+ assert(!api.rangeVisible({min:[2,0,0],max:[3,1,1]},planes));
+ assert(api.rangeVisible({min:[.8,-1,-1],max:[2,1,1]},planes));
+ let minRatio=1,maxRatio=0;
+ for(const s of [0,240,3300,6900,13000,20850,24500]){
+  api.placeCarOnRoad(s);const g=api.game,a=g.heading;
+  const eye=[g.x-Math.sin(a)*21-Math.cos(a)*1.25,g.y+10.2,g.worldZ-Math.cos(a)*21+Math.sin(a)*1.25];
+  const target=[g.x+Math.sin(a)*27,g.y+2,g.worldZ+Math.cos(a)*27];
+  const vp=api.multiply(api.perspective(Math.PI/2.70,16/9,.15,820),api.lookAt(eye,target));
+  const visible=api.visibleTerrainRanges(vp);const ratio=visible.reduce((n,r)=>n+r.count,0)/api.terrain.count;
+  assert(ratio>0&&ratio<.75,'Frustum must select a nonempty strict subset: '+ratio);
+  minRatio=Math.min(minRatio,ratio);maxRatio=Math.max(maxRatio,ratio);
+ }
+ console.log('Graphics: resolution caps, adaptive hysteresis, mesh preservation and culling PASS');
+ console.log('Terrain submitted at sample cameras: '+(minRatio*100).toFixed(2)+'–'+(maxRatio*100).toFixed(2)+'% of vertices');
