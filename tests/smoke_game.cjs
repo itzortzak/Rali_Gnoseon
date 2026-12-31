@@ -53,7 +53,8 @@ const emitKey=(type,code,key=code,repeat=false)=>{
  for(const listener of windowEvents[type]||[])listener(e);
  return e;
 };
-const savedValues=new Map();let blockedStorage=false;
+// Simulate older bank data in the same profile: new version must not read or overwrite it.
+const savedValues=new Map([['rali-gnoseon-session-v1','legacy-session-sentinel'],['rali-gnoseon-learning-v1','legacy-history-sentinel']]);let blockedStorage=false;
 const localStorage={getItem:k=>{if(blockedStorage)throw Error('blocked');return savedValues.get(k)||null},setItem:(k,v)=>{if(blockedStorage)throw Error('blocked');savedValues.set(k,String(v));},removeItem:k=>{if(blockedStorage)throw Error('blocked');savedValues.delete(k);}};
 const context={document,window:fakeWindow,localStorage,performance:{now:()=>0},
  requestAnimationFrame:()=>{},setTimeout:()=>0,clearTimeout:()=>{},alert:()=>{},devicePixelRatio:1};
@@ -575,3 +576,7 @@ console.log('Browser logic smoke test: passed (all 3 modes, finish, obstacles dr
  blockedStorage=true;assert.equal(api.writeLearningHistory([first]),false);assert.equal(api.readLearningHistory().length,1);
  blockedStorage=false;assert.equal(api.writeLearningHistory([]),true);assert.equal(api.readLearningHistory().length,0);
  console.log('Learning analytics, CSV safety, 3/1-item retry, legacy saves and history retention: PASS');
+
+assert.equal(savedValues.get('rali-gnoseon-session-v1'),'legacy-session-sentinel');
+assert.equal(savedValues.get('rali-gnoseon-learning-v1'),'legacy-history-sentinel');
+console.log('v5.0 legacy storage left untouched: PASS');
